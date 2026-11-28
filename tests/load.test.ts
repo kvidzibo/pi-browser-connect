@@ -22,9 +22,10 @@ test('package loads and reloads through Pi without connection or model requests'
     const { extensions, errors } = loader.getExtensions();
     assert.deepEqual(errors, []);
     assert.equal(extensions.length, 1);
-    assert.deepEqual([...extensions[0].commands.keys()], ['browser-connect']);
+    assert.deepEqual([...extensions[0].commands.keys()], ['pi-browser-connect']);
     assert.deepEqual([...extensions[0].tools.keys()], ['browser_connect']);
-    assert.deepEqual([...extensions[0].handlers.keys()].sort(), ['session_shutdown', 'session_tree']);
+    assert.equal(extensions[0].tools.get('browser_connect')!.definition.defaultActive, false);
+    assert.deepEqual([...extensions[0].handlers.keys()].sort(), ['session_shutdown', 'session_start', 'session_tree']);
   }
 });
 
@@ -47,7 +48,9 @@ test('guided setup requires user choice, registers the bundled ID, and cancels p
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
   const extension = loader.getExtensions().extensions[0];
-  const command = extension.commands.get('browser-connect')!.handler;
+  const active = new Set<string>();
+  Object.assign(loader.getExtensions().runtime, { getActiveTools: () => [...active], setActiveTools: (names: string[]) => { active.clear(); for (const name of names) active.add(name); } });
+  const command = extension.commands.get('pi-browser-connect')!.handler;
   const notices: string[] = [];
   let choice: string | undefined;
   const ctx = {
@@ -82,4 +85,8 @@ test('guided setup requires user choice, registers the bundled ID, and cancels p
   await idle();
   await command('status', ctx);
   assert.match(notices.at(-1)!, /^Disconnected/);
+  // A resumed session restores the tool as active; without a connection it is withdrawn.
+  active.add('read').add('browser_connect');
+  for (const handler of extension.handlers.get('session_start')!) await handler({ type: 'session_start', reason: 'resume' }, ctx);
+  assert.deepEqual([...active], ['read']);
 });

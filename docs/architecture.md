@@ -30,9 +30,11 @@ Action approval is held only in the Pi extension's memory. The native selector d
 
 ## Local files
 
-`/browser-connect` attempts connection first. If no host is running, Pi's native selector offers browser registration or waiting for an already-registered popup. Choosing a browser explicitly authorizes setup; cancellation writes nothing. Pi then waits up to two minutes for a host. Only host discovery is retried, never handshakes or browser actions. Disconnect, session changes, and reload cancel pending discovery and setup prompts.
+`/pi-browser-connect` attempts connection first. If no host is running, Pi's native selector offers browser registration or waiting for an already-registered popup. Choosing a browser explicitly authorizes setup; cancellation writes nothing. Pi then waits up to two minutes for a host. Only host discovery is retried, never handshakes or browser actions. Disconnect, session changes, and reload cancel pending discovery and setup prompts.
 
-Guided setup, `/browser-connect setup chromium|chrome`, and the standalone `setup` CLI reuse the same installer. The extension ID is derived from the bundled manifest's public key; the CLI also accepts an explicit ID for manual installations. Setup writes:
+The `browser_connect` tool registers inactive (`defaultActive: false`). A successful connection adds it to Pi's active tools; disconnect, session start (a resumed session restores its active tools but not the connection), session shutdown, and tree navigation remove it. Pi appends each change to the transcript as a tool delta. The tool sets no `promptSnippet` or `promptGuidelines`: its rules live in the tool description, so activation never changes the system prompt. Measured on Pi 1.7.0 in a session that already had a cached prefix: with `claude-bridge`, activation and withdrawal both kept the cached prefix, while the same tool with prompt guidelines lost it entirely on activation. With the native Anthropic provider the tool list is part of the request prefix, so activation re-caches the conversation once.
+
+Guided setup, `/pi-browser-connect setup chromium|chrome`, and the standalone `setup` CLI reuse the same installer. The extension ID is derived from the bundled manifest's public key; the CLI also accepts an explicit ID for manual installations. Setup writes:
 
 - `~/.local/share/pi-browser-connect/host`: package-managed launcher with absolute Node/package paths.
 - `~/.config/chromium/NativeMessagingHosts/com.kvidzibo.pi_browser_connect.json`, or the equivalent `google-chrome` directory.
@@ -44,7 +46,7 @@ Sockets use `$XDG_RUNTIME_DIR/pi-browser-connect-<uid>`, falling back to `/tmp/p
 ## Troubleshooting
 
 - **Host not found:** rerun setup for the right browser; load the unpacked extension from the package directory. A copied browser-extension folder alone does not install the native host.
-- **No live browser host:** open the browser popup, then run `/browser-connect`. If Chromium reports an error, run `/browser-connect setup chromium` (or `setup chrome`) and reopen the popup or click Retry bridge.
+- **No live browser host:** open the browser popup, then run `/pi-browser-connect`. If Chromium reports an error, run `/pi-browser-connect setup chromium` (or `setup chrome`) and reopen the popup or click Retry bridge.
 - **Multiple hosts:** close other browser profiles using this extension. The client does not guess which profile you meant.
 - **Share disabled:** reopen the toolbar popup on a fully loaded HTTP(S) tab. Opening popup.html directly does not grant `activeTab`.
 - **Cannot attach / detached:** close DevTools or competing debugger extensions and share again.

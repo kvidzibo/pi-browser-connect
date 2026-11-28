@@ -14,17 +14,17 @@ Linux, Node **22.19+**, Pi **1.5.2+**, and desktop Chrome/Chromium **125+**. Not
 pi install npm:@kvidzibo/pi-browser-connect
 ```
 
-1. In Pi, run `/reload`, then `/browser-connect`.
+1. In Pi, run `/reload`, then `/pi-browser-connect`.
 2. Choose **Chromium** or **Google Chrome**. Pi registers the local bridge and prints the browser-extension folder—no terminal setup command or extension ID needed.
 3. Open `chrome://extensions`, enable **Developer mode**, and **Load unpacked** that folder.
 4. On the tab you want to share, click **Pi Browser Connect** in your browser toolbar (or **Ctrl+Shift+Y**). The bridge starts and the popup updates automatically.
 5. Compare the pairing code with Pi and click **Share this tab with Pi**. A new or blank tab works too: sharing loads a blank page that Pi can navigate.
 
-Pi waits up to two minutes for the popup. If setup takes longer, run `/browser-connect` again and choose **Already registered**. Once installed, open the popup, run `/browser-connect`, and share; no setup is needed again.
+Pi waits up to two minutes for the popup. If setup takes longer, run `/pi-browser-connect` again and choose **Already registered**. Once installed, open the popup, run `/pi-browser-connect`, and share; no setup is needed again.
 
 Only the browser popup can grant access. Installation never enables sharing automatically.
 
-This package is not a Chrome Web Store listing: Chromium requires you to load the unpacked extension yourself. After an update, reload the browser extension and Pi. If Node or the package moves, run `/browser-connect setup chromium` (or `setup chrome`), then reload the extension from the current folder Pi prints.
+This package is not a Chrome Web Store listing: Chromium requires you to load the unpacked extension yourself. After an update, reload the browser extension and Pi. If Node or the package moves, run `/pi-browser-connect setup chromium` (or `setup chrome`), then reload the extension from the current folder Pi prints.
 
 ### Install from source
 
@@ -45,7 +45,7 @@ Ask Pi, for example:
 
 > Use browser_connect to inspect the tab I shared. Summarize it without changing anything.
 
-The `browser_connect` tool supports `tabs`, `snapshot`, `inspect`, `click`, `type`, `press`, `scroll`, `navigate`, `screenshot`, and `evaluate`. Snapshots list links, buttons, form fields, rich-text editors, common ARIA controls (tabs, menu items, checkboxes, radios, switches, options), and other elements that show a pointer cursor, such as clickable cards. Typing **replaces** the text of an input, textarea, or rich-text editor. Unrelated page changes, such as a ticking clock, do not invalidate references; each interaction and navigation does, and so does a change to or removal of the referenced element. Clicks, typing, keypresses, navigation, and scripts open Pi's native approval menu: **Deny**, **Approve once**, or **Approve all for this session**. Session approval skips further action prompts until disconnect, session/branch change, or `/reload`; it is never saved. It does not grant tab access or bypass shared-tab or reference checks. Scripts can access sensitive DOM data; the element-level exclusions for inspection and reference-based actions do not sandbox scripts. Noninteractive mutations still fail closed.
+The `browser_connect` tool is declared to the model only while Pi is connected: `/pi-browser-connect` adds it to the running session, and disconnect, `/reload`, or a session/branch change withdraws it. Until then it and its rules take no context. It supports `tabs`, `snapshot`, `inspect`, `click`, `type`, `press`, `scroll`, `navigate`, `screenshot`, and `evaluate`. Snapshots list links, buttons, form fields, rich-text editors, common ARIA controls (tabs, menu items, checkboxes, radios, switches, options), and other elements that show a pointer cursor, such as clickable cards. Typing **replaces** the text of an input, textarea, or rich-text editor. Unrelated page changes, such as a ticking clock, do not invalidate references; each interaction and navigation does, and so does a change to or removal of the referenced element. Clicks, typing, keypresses, navigation, and scripts open Pi's native approval menu: **Deny**, **Approve once**, or **Approve all for this session**. Session approval skips further action prompts until disconnect, session/branch change, or `/reload`; it is never saved. It does not grant tab access or bypass shared-tab or reference checks. Scripts can access sensitive DOM data; the element-level exclusions for inspection and reference-based actions do not sandbox scripts. Noninteractive mutations still fail closed.
 
 While Pi clicks, types, or presses a key, the target element is highlighted in blue in the shared tab for about 0.4 seconds, so you can see what Pi is doing. The highlight is drawn by the browser, not added to the page: pages cannot detect it, and it never appears in Pi's snapshots or screenshots. `scroll`, `navigate`, and `evaluate` have no target element and show no highlight. Each highlighted action takes about 0.4 seconds longer.
 
@@ -79,10 +79,10 @@ Tabs or windows opened by a page are not shared. A page dialog (`alert`, `confir
 
 ### Commands
 
-- `/browser-connect` (or `/browser-connect connect`) — connect, with guided setup when no bridge is running.
-- `/browser-connect setup chromium` (or `setup chrome`) — register/repair the bridge and show the extension folder without connecting.
-- `/browser-connect status` — bridge connection status and pairing code.
-- `/browser-connect disconnect` — revoke access.
+- `/pi-browser-connect` (or `/pi-browser-connect connect`) — connect, with guided setup when no bridge is running.
+- `/pi-browser-connect setup chromium` (or `setup chrome`) — register/repair the bridge and show the extension folder without connecting.
+- `/pi-browser-connect status` — bridge connection status and pairing code.
+- `/pi-browser-connect disconnect` — revoke access.
 - Browser popup **Disconnect** — revoke immediately, including pending actions.
 
 The toolbar icon shows a **red dot** on every tab until you share one. Only the shared tab shows a **green dot** and the “Tab shared” tooltip; other tabs and windows stay red. A ready bridge or pending pairing alone stays red. Chrome also shows “started debugging this browser” on every window while a tab is shared. That bar belongs to the browser and cannot be limited to one tab or window.
