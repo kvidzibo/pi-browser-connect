@@ -25,7 +25,7 @@ test('package loads and reloads through Pi without connection or model requests'
     assert.deepEqual([...extensions[0].commands.keys()], ['pi-browser-connect']);
     assert.deepEqual([...extensions[0].tools.keys()], ['browser_connect']);
     assert.equal(extensions[0].tools.get('browser_connect')!.definition.defaultActive, false);
-    assert.deepEqual([...extensions[0].handlers.keys()].sort(), ['before_agent_start', 'session_shutdown', 'session_tree']);
+    assert.deepEqual([...extensions[0].handlers.keys()].sort(), ['session_shutdown', 'session_tree']);
   }
 });
 
