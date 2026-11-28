@@ -15,7 +15,7 @@ async function render(state) {
   document.body.classList.toggle('pending', Boolean(state.session) && !state.shared);
   $('badge').textContent = sharedHere ? 'Tab shared' : sharedElsewhere ? 'Not this tab' : state.session ? 'Awaiting your permission' : state.ready ? 'Bridge ready' : 'Not connected';
   $('badge').classList.toggle('active', sharedHere);
-  $('status').textContent = sharedHere ? 'Session: ' + state.session.label + '. Disconnect at any time.' : sharedElsewhere ? 'Another tab is shared. This tab is not. Disconnect to stop it.' : state.session ? 'Verify the session below before sharing.' : state.ready ? 'Run /browser-connect in Pi. This popup updates automatically.' : 'In Pi, run /browser-connect to set up the bridge, then reopen this popup.';
+  $('status').textContent = sharedHere ? 'Session: ' + state.session.label + '. Disconnect at any time.' : sharedElsewhere ? 'Another tab is shared. This tab is not. Disconnect to stop it.' : state.session ? 'Verify the session below before sharing.' : state.ready ? 'Run /pi-browser-connect in Pi. This popup updates automatically.' : 'In Pi, run /pi-browser-connect to set up the bridge, then reopen this popup.';
   $('pairing').hidden = !state.session || Boolean(state.shared);
   $('session').textContent = state.session?.label || '';
   $('code').textContent = state.session?.code || '';

@@ -22,8 +22,9 @@ test('package loads and reloads through Pi without connection or model requests'
     const { extensions, errors } = loader.getExtensions();
     assert.deepEqual(errors, []);
     assert.equal(extensions.length, 1);
-    assert.deepEqual([...extensions[0].commands.keys()], ['browser-connect']);
+    assert.deepEqual([...extensions[0].commands.keys()], ['pi-browser-connect']);
     assert.deepEqual([...extensions[0].tools.keys()], ['browser_connect']);
+    assert.equal(extensions[0].tools.get('browser_connect')!.definition.defaultActive, false);
     assert.deepEqual([...extensions[0].handlers.keys()].sort(), ['session_shutdown', 'session_tree']);
   }
 });
@@ -47,7 +48,11 @@ test('guided setup requires user choice, registers the bundled ID, and cancels p
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
   const extension = loader.getExtensions().extensions[0];
-  const command = extension.commands.get('browser-connect')!.handler;
+  // A resumed session can restore the tool as active without a connection.
+  let active = ['read', 'browser_connect', 'bash'];
+  Object.assign(loader.getExtensions().runtime, { getActiveTools: () => active, setActiveTools: (names: string[]) => { active = names; } });
+  const command = extension.commands.get('pi-browser-connect')!.handler;
+  const tool = extension.tools.get('browser_connect')!.definition;
   const notices: string[] = [];
   let choice: string | undefined;
   const ctx = {
@@ -82,4 +87,9 @@ test('guided setup requires user choice, registers the bundled ID, and cancels p
   await idle();
   await command('status', ctx);
   assert.match(notices.at(-1)!, /^Disconnected/);
+  await command('disconnect', ctx);
+  assert.deepEqual(active, ['read', 'bash'], 'The disconnect command withdraws the tool');
+  active = ['read', 'browser_connect'];
+  await assert.rejects(tool.execute('call', { action: 'inspect' }, undefined, undefined, ctx), /Not connected/);
+  assert.deepEqual(active, ['read'], 'A call without a connection withdraws the tool');
 });

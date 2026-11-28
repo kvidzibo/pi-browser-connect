@@ -66,7 +66,9 @@ test('shared new tab works unfocused, on another workspace, and as a background 
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
   const extension = loader.getExtensions().extensions[0];
-  const command = extension.commands.get('browser-connect').handler;
+  const active = new Set();
+  Object.assign(loader.getExtensions().runtime, { getActiveTools: () => [...active], setActiveTools: names => { active.clear(); for (const name of names) active.add(name); } });
+  const command = extension.commands.get('pi-browser-connect').handler;
   const tool = extension.tools.get('browser_connect').definition;
   const ctx = { hasUI: true, cwd: home, sessionManager: { getSessionId: () => 'background-session' }, ui: { notify: () => {}, select: async (_title, options) => options.includes('Chromium') ? 'Chromium' : 'Approve all for this session' } };
   const call = async params => JSON.parse((await tool.execute('background', params, new AbortController().signal, undefined, ctx)).content[0].text.replace(/^UNTRUSTED BROWSER DATA\n/, ''));

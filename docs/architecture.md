@@ -30,9 +30,11 @@ Action approval is held only in the Pi extension's memory. The native selector d
 
 ## Local files
 
-`/browser-connect` attempts connection first. If no host is running, Pi's native selector offers browser registration or waiting for an already-registered popup. Choosing a browser explicitly authorizes setup; cancellation writes nothing. Pi then waits up to two minutes for a host. Only host discovery is retried, never handshakes or browser actions. Disconnect, session changes, and reload cancel pending discovery and setup prompts.
+`/pi-browser-connect` attempts connection first. If no host is running, Pi's native selector offers browser registration or waiting for an already-registered popup. Choosing a browser explicitly authorizes setup; cancellation writes nothing. Pi then waits up to two minutes for a host. Only host discovery is retried, never handshakes or browser actions. Disconnect, session changes, and reload cancel pending discovery and setup prompts.
 
-Guided setup, `/browser-connect setup chromium|chrome`, and the standalone `setup` CLI reuse the same installer. The extension ID is derived from the bundled manifest's public key; the CLI also accepts an explicit ID for manual installations. Setup writes:
+The `browser_connect` tool registers inactive (`defaultActive: false`). A successful connection adds it to Pi's active tools. It is removed by `/pi-browser-connect disconnect` and when the browser ends the connection. Pi can also have it active with no connection made in the running extension: in a resumed or reloaded session or a branch that had it, or when a `--tools` allowlist names it. The first call made without a connection then fails and removes it. Session start, reload, and tree navigation never change tools: while Pi is still re-registering tools after a resume, reload, or branch change, removing a tool can drop others that have not registered yet, such as those of an MCP server that is connecting. That narrow timing risk remains for the three removal paths above. Removal is also best-effort in one other window: Pi snapshots the active tools while it prepares a prompt, so a browser-side disconnect landing in that moment can be undone, leaving the tool declared until its next call fails. Before a model request, Pi appends tool changes since the previous request to the transcript as a delta. The tool sets no `promptSnippet` or `promptGuidelines`: its rules live in the tool description, so activation never changes the system prompt. Measured on Pi 1.7.0 in a session that already had a cached prefix, using a test tool toggled the same way: with `claude-bridge`, adding and removing the tool both kept the cached prefix, while the same tool with prompt guidelines lost it entirely when added. With the native Anthropic provider the tool list is part of the request prefix, so adding or removing the tool re-caches the conversation once.
+
+Guided setup, `/pi-browser-connect setup chromium|chrome`, and the standalone `setup` CLI reuse the same installer. The extension ID is derived from the bundled manifest's public key; the CLI also accepts an explicit ID for manual installations. Setup writes:
 
 - `~/.local/share/pi-browser-connect/host`: package-managed launcher with absolute Node/package paths.
 - `~/.config/chromium/NativeMessagingHosts/com.kvidzibo.pi_browser_connect.json`, or the equivalent `google-chrome` directory.
@@ -44,7 +46,7 @@ Sockets use `$XDG_RUNTIME_DIR/pi-browser-connect-<uid>`, falling back to `/tmp/p
 ## Troubleshooting
 
 - **Host not found:** rerun setup for the right browser; load the unpacked extension from the package directory. A copied browser-extension folder alone does not install the native host.
-- **No live browser host:** open the browser popup, then run `/browser-connect`. If Chromium reports an error, run `/browser-connect setup chromium` (or `setup chrome`) and reopen the popup or click Retry bridge.
+- **No live browser host:** open the browser popup, then run `/pi-browser-connect`. If Chromium reports an error, run `/pi-browser-connect setup chromium` (or `setup chrome`) and reopen the popup or click Retry bridge.
 - **Multiple hosts:** close other browser profiles using this extension. The client does not guess which profile you meant.
 - **Share disabled:** reopen the toolbar popup on a fully loaded HTTP(S) tab. Opening popup.html directly does not grant `activeTab`.
 - **Cannot attach / detached:** close DevTools or competing debugger extensions and share again.
