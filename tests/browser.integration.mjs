@@ -546,10 +546,14 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await fixture.goto(`http://localhost:${server.address().port}/other`);
   assert.equal(data(await call({ action: 'snapshot' })).url, `http://localhost:${server.address().port}/other`);
   await fixture.goto('chrome://version/');
+  // The next prompt after the browser ends the connection no longer declares the tool.
+  await eventually(async () => {
+    for (const handler of extension.handlers.get('before_agent_start')) await handler({ type: 'before_agent_start' }, ctx);
+    return !active.has('browser_connect');
+  });
   await eventually(async () => { try { await call({ action: 'snapshot' }); return false; } catch (error) { return /Not connected|revoked|changed|closed/.test(error.message); } });
   await indicator(false);
   await assert.rejects(call({ action: 'evaluate', expression: '1' }), /Not connected|revoked|No shared tab/);
-  assert.deepEqual([...active], [], 'A call after browser-side revocation withdraws the tool');
   if (captures) execFileSync('import', ['-window', 'root', join(captures, 'toolbar-revoked.png')]);
   await command('disconnect', ctx);
   await assert.rejects(call({ action: 'tabs' }), /Not connected/);

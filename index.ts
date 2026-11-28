@@ -34,14 +34,15 @@ export default function browserConnect(pi: ExtensionAPI) {
     client = undefined;
     elements.clear();
   };
-  // The tool is declared to the model only after connecting. The disconnect command withdraws it, and so
-  // does a call made without a connection: after a browser-side disconnect, or when a resumed or reloaded
-  // session restored it. Session events do not: changing tools while Pi restores a session's loadout can
-  // drop tools that are still registering.
+  // The tool is declared to the model only after connecting. It is withdrawn by the disconnect command, by
+  // the next prompt after the browser ends the connection, and by a call made without a connection, which
+  // covers a resumed or reloaded session that restored it. Session start and reload do not withdraw it:
+  // changing tools while Pi restores a session's loadout can drop tools that are still registering.
   const withdrawTool = () => {
     const tools = pi.getActiveTools();
     if (tools.includes(toolName)) pi.setActiveTools(tools.filter(name => name !== toolName));
   };
+  pi.on('before_agent_start', () => { if (client && !client.connected) withdrawTool(); });
   pi.on('session_shutdown', disconnect);
   pi.on('session_tree', disconnect);
 
@@ -134,13 +135,13 @@ export default function browserConnect(pi: ExtensionAPI) {
     executionMode: 'sequential',
     parameters,
     async execute(_id, params, signal, _update, ctx) {
-      validateParams(params);
-      signal?.throwIfAborted();
       const connection = client;
       if (!connection?.connected) {
         withdrawTool();
         throw new Error('Not connected. The user must run /pi-browser-connect connect and explicitly share a browser tab.');
       }
+      validateParams(params);
+      signal?.throwIfAborted();
       if (['click', 'type', 'press', 'navigate', 'evaluate'].includes(params.action)) {
         if (!ctx.hasUI) throw new Error('Browser mutations require interactive approval.');
         if (params.ref && !elements.has(params.ref)) throw new Error('Unknown or consumed reference. Take a fresh snapshot.');

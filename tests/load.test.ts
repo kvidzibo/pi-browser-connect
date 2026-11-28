@@ -25,7 +25,7 @@ test('package loads and reloads through Pi without connection or model requests'
     assert.deepEqual([...extensions[0].commands.keys()], ['pi-browser-connect']);
     assert.deepEqual([...extensions[0].tools.keys()], ['browser_connect']);
     assert.equal(extensions[0].tools.get('browser_connect')!.definition.defaultActive, false);
-    assert.deepEqual([...extensions[0].handlers.keys()].sort(), ['session_shutdown', 'session_tree']);
+    assert.deepEqual([...extensions[0].handlers.keys()].sort(), ['before_agent_start', 'session_shutdown', 'session_tree']);
   }
 });
 
@@ -90,6 +90,6 @@ test('guided setup requires user choice, registers the bundled ID, and cancels p
   await command('disconnect', ctx);
   assert.deepEqual(active, ['read', 'bash'], 'The disconnect command withdraws the tool');
   active = ['read', 'browser_connect'];
-  await assert.rejects(tool.execute('call', { action: 'tabs' }, undefined, undefined, ctx), /Not connected/);
+  await assert.rejects(tool.execute('call', { action: 'inspect' }, undefined, undefined, ctx), /Not connected/);
   assert.deepEqual(active, ['read'], 'A call without a connection withdraws the tool');
 });
