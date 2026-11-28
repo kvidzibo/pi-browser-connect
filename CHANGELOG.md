@@ -2,7 +2,7 @@
 
 ## 0.11.0
 
-**Breaking:** the command is now `/pi-browser-connect`; `/browser-connect` is removed. The `browser_connect` tool and its rules are no longer part of every session's initial context: connecting adds the tool to the running session, and disconnect, `/reload`, or a session/branch change withdraws it. Its rules moved from the system prompt into the tool description, so connecting does not rewrite the system prompt; whether the prompt cache survives the added tool depends on the provider (see `docs/architecture.md`). The browser popup names the new command; reload the browser extension. Browser extension version: 0.9.1.
+**Breaking:** the command is now `/pi-browser-connect`; `/browser-connect` is removed. The `browser_connect` tool and its rules are no longer part of every session's initial context: connecting adds the tool to the running session, and the next prompt after a disconnect, `/reload`, or a session/branch change no longer includes it. Its rules moved from the system prompt into the tool description, so connecting does not rewrite the system prompt; whether the prompt cache survives the added tool depends on the provider (see `docs/architecture.md`). The browser popup names the new command; reload the browser extension. Browser extension version: 0.9.1.
 
 ## 0.10.0
 

@@ -50,6 +50,12 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   const active = new Set();
   Object.assign(loader.getExtensions().runtime, { getActiveTools: () => [...active], setActiveTools: names => { active.clear(); for (const name of names) active.add(name); } });
   const command = extension.commands.get('pi-browser-connect').handler;
+  // The tools the next run would declare, given Pi's active set.
+  const declared = async () => {
+    const selectedTools = [...active];
+    for (const handler of extension.handlers.get('before_agent_start')) await handler({ type: 'before_agent_start', systemPromptOptions: { selectedTools } }, ctx);
+    return selectedTools;
+  };
   const tool = extension.tools.get('browser_connect').definition;
   const notices = [];
   const approvals = [];
@@ -173,7 +179,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await connecting;
   await eventually(async () => await popup.locator('#badge').textContent() === 'Awaiting your permission');
-  await eventually(() => active.has('browser_connect')); // The tool is declared to the model once connected.
+  await eventually(async () => (await declared()).includes('browser_connect')); // Connecting declares the tool to the model.
   await assert.rejects(call({ action: 'snapshot' }), /No shared tab/);
   // A bridge and pairing session are not permission to share: the dot stays red.
   await indicator(false);
@@ -434,7 +440,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   assert.equal(approvals.length, sessionApprovalCount, 'Mutation session approval suppresses script prompts, not the UI requirement');
   // Disconnect, reconnect, and explicitly share the fixture to reset session approval.
   await command('disconnect', ctx);
-  assert.deepEqual([...active], [], 'Disconnect withdraws the tool');
+  assert.deepEqual(await declared(), [], 'Disconnect withdraws the tool from the next run');
   await indicator(false);
   await command('connect', ctx);
   await eventually(async () => await popup.locator('#badge').textContent() === 'Awaiting your permission');
@@ -549,6 +555,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await eventually(async () => { try { await call({ action: 'snapshot' }); return false; } catch (error) { return /Not connected|revoked|changed|closed/.test(error.message); } });
   await indicator(false);
   await assert.rejects(call({ action: 'evaluate', expression: '1' }), /Not connected|revoked|No shared tab/);
+  assert.deepEqual(await declared(), [], 'Browser-side revocation withdraws the tool from the next run');
   if (captures) execFileSync('import', ['-window', 'root', join(captures, 'toolbar-revoked.png')]);
   await command('disconnect', ctx);
   await assert.rejects(call({ action: 'tabs' }), /Not connected/);

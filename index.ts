@@ -27,21 +27,21 @@ export default function browserConnect(pi: ExtensionAPI) {
   let pending: AbortController | undefined;
   let approveAll = false;
   let elements = new Map<string, string>();
-  // The tool is declared to the model only while connected. Toggling the active set appends a delta;
-  // prompt snippets or guidelines would also change the system prompt, a cache miss on some providers.
-  const setToolActive = (active: boolean) => {
-    const tools = pi.getActiveTools();
-    if (tools.includes(toolName) !== active) pi.setActiveTools(active ? [...tools, toolName] : tools.filter(name => name !== toolName));
-  };
   const disconnect = () => {
-    setToolActive(false);
     approveAll = false;
     pending?.abort();
     client?.close();
     client = undefined;
     elements.clear();
   };
-  pi.on('session_start', disconnect); // A resumed session restores its active tools, not the connection.
+  // The tool is declared to the model only while connected: connecting activates it, and each run starts
+  // without it otherwise. That covers every way it can be active unconnected: disconnect from Pi or the
+  // browser, a resumed session's restored tools, and a --tools allowlist. Editing selectedTools, unlike
+  // setActiveTools, leaves a resumed session's tools that are still registering (MCP) pending.
+  pi.on('before_agent_start', event => {
+    const tools = event.systemPromptOptions.selectedTools;
+    if (!client?.connected && tools.includes(toolName)) tools.splice(tools.indexOf(toolName), 1);
+  });
   pi.on('session_shutdown', disconnect);
   pi.on('session_tree', disconnect);
 
@@ -97,7 +97,7 @@ export default function browserConnect(pi: ExtensionAPI) {
               approveAll = false;
               client = connection;
               elements.clear();
-              setToolActive(true);
+              pi.setActiveTools([...new Set([...pi.getActiveTools(), toolName])]);
               ctx.ui.notify(`Pairing code: ${client.code}. Open Pi Browser Connect, compare the code, and share your tab. Page content and screenshots may reach your model provider.`, 'info');
               return;
             } catch (error) {
