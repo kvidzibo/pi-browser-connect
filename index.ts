@@ -34,14 +34,14 @@ export default function browserConnect(pi: ExtensionAPI) {
     client = undefined;
     elements.clear();
   };
-  // The tool is declared to the model only while connected: connecting activates it, and each run starts
-  // without it otherwise. That covers every way it can be active unconnected: disconnect from Pi or the
-  // browser, a resumed session's restored tools, and a --tools allowlist. Editing selectedTools, unlike
-  // setActiveTools, leaves a resumed session's tools that are still registering (MCP) pending.
-  pi.on('before_agent_start', event => {
-    const tools = event.systemPromptOptions.selectedTools;
-    if (!client?.connected && tools.includes(toolName)) tools.splice(tools.indexOf(toolName), 1);
-  });
+  // The tool is declared to the model only after connecting. The disconnect command withdraws it, and so
+  // does a call made without a connection: after a browser-side disconnect, or when a resumed or reloaded
+  // session restored it. Session events do not: changing tools while Pi restores a session's loadout can
+  // drop tools that are still registering.
+  const withdrawTool = () => {
+    const tools = pi.getActiveTools();
+    if (tools.includes(toolName)) pi.setActiveTools(tools.filter(name => name !== toolName));
+  };
   pi.on('session_shutdown', disconnect);
   pi.on('session_tree', disconnect);
 
@@ -57,6 +57,7 @@ export default function browserConnect(pi: ExtensionAPI) {
       }
       if (action === 'disconnect') {
         disconnect();
+        withdrawTool();
         ctx.ui.notify('Browser disconnected; tab access revoked.', 'info');
         return;
       }
@@ -136,7 +137,10 @@ export default function browserConnect(pi: ExtensionAPI) {
       validateParams(params);
       signal?.throwIfAborted();
       const connection = client;
-      if (!connection?.connected) throw new Error('Not connected. The user must run /pi-browser-connect connect and explicitly share a browser tab.');
+      if (!connection?.connected) {
+        withdrawTool();
+        throw new Error('Not connected. The user must run /pi-browser-connect connect and explicitly share a browser tab.');
+      }
       if (['click', 'type', 'press', 'navigate', 'evaluate'].includes(params.action)) {
         if (!ctx.hasUI) throw new Error('Browser mutations require interactive approval.');
         if (params.ref && !elements.has(params.ref)) throw new Error('Unknown or consumed reference. Take a fresh snapshot.');
