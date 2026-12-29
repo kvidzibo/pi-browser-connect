@@ -590,7 +590,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await page.evaluate(() => {
     const box = document.createElement('div');
     box.id = 'captions';
-    box.innerHTML = '<input id="delete" type="submit" value="Delete account"><input type="submit"><input type="reset"><a href="#"><img alt="Sign out" width="9" height="9"><img alt="Hidden alt" style="display:none"></a><button title="Icon title"><img alt="" width="9" height="9"><img alt="" width="9" height="9"></button><input id="switched"><input id="marked" maxlength="50"><div contenteditable="true" aria-label="Picture editor"><a href="#"><img alt="Editor picture" width="9" height="9"></a></div>';
+    box.innerHTML = '<input id="delete" type="submit" value="Delete account"><input type="submit"><input type="reset"><a href="#"><img alt="Sign out" width="9" height="9"><img alt="Hidden alt" style="display:none"></a><button title="Icon title"><img alt="" width="9" height="9"><img alt="" width="9" height="9"></button><input id="switched"><input id="marked" size="24"><div contenteditable="true" aria-label="Picture editor"><a href="#"><img alt="Editor picture" width="9" height="9"></a></div>';
     document.body.prepend(box);
   });
   await page.locator('#marked').fill('Typed early');

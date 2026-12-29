@@ -20,7 +20,7 @@ export function snapshotPage(epoch, id) {
   // A button input's value is its caption. But a field switched to a button type keeps its typed text there:
   // withhold it for inputs seen as a field in an earlier snapshot, or still carrying a field's attributes.
   const captioned = 'input[type="submit"],input[type="button"],input[type="reset"]';
-  const fieldAttributes = '[placeholder],[maxlength],[minlength],[pattern],[readonly],[required],[list],[inputmode],[autocomplete]:not([autocomplete="off"])';
+  const fieldAttributes = '[placeholder],[maxlength],[minlength],[pattern],[readonly],[required],[list],[inputmode],[size],[dirname],[autocomplete]:not([autocomplete="off"])';
   for (const el of document.querySelectorAll('input')) if (!el.matches(captioned)) state.fields.add(el);
   const caption = el => {
     if (!el.matches(captioned)) return '';
