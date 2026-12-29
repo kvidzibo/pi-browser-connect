@@ -43,9 +43,13 @@ export function snapshotPage(epoch, id) {
     };
     return Object.fromEntries(Object.entries(status).filter(([, value]) => value !== undefined));
   };
-  // A label, or plain content in one, toggles the label's control, which is often hidden behind it: report that control's state.
+  // A label, or anything in one except a nested native control, forwards its click to the label's control,
+  // which is often hidden behind it: that control's state applies.
+  const clicked = el => el.closest('label,a[href],button,input,select,textarea,summary')?.control || el;
+  const status = el => ({ ...ownStatus(el), ...ownStatus(clicked(el)) });
   // Kept with the references: an action rechecks it, because a native control's state is not in its markup.
-  state.status = el => ({ ...(el.matches('label') || !el.matches(selector) ? el.closest('label')?.control && ownStatus(el.closest('label').control) : {}), ...ownStatus(el) });
+  // A mixed checkbox also has a hidden checked state, which decides what a click does.
+  state.status = el => JSON.stringify([status(el), clicked(el).checked === true]);
   for (const el of document.querySelectorAll('*')) {
     if (!(el.matches(controls) || host(el) || pointer(el))) continue;
     if (!visible(el) || el.closest('[inert]')) continue;
@@ -54,9 +58,8 @@ export function snapshotPage(epoch, id) {
     if (sensitive(el) || (control && sensitive(control))) continue;
     const label = state.label(el);
     const ref = `${id}:${elements.length + 1}`;
-    const status = state.status(el);
-    state.refs.set(ref, { el, html: el.outerHTML, label, status: JSON.stringify(status) });
-    elements.push({ ref, tag: el.tagName.toLowerCase(), role: el.getAttribute('role') || undefined, type: el.getAttribute('type') || undefined, label, disabled: el.matches(':disabled') || Boolean(control?.matches(':disabled')), ...status });
+    state.refs.set(ref, { el, html: el.outerHTML, label, status: state.status(el) });
+    elements.push({ ref, tag: el.tagName.toLowerCase(), role: el.getAttribute('role') || undefined, type: el.getAttribute('type') || undefined, label, disabled: el.matches(':disabled') || Boolean(control?.matches(':disabled')), ...status(el) });
     if (elements.length >= 200) break;
   }
   globalThis.__piBrowserConnect = state;
@@ -123,7 +126,7 @@ export function actOnPage(epoch, params) {
   }
   const entry = state.refs.get(params.ref);
   const el = entry?.el;
-  if (!el?.isConnected || el.getRootNode() !== document || el.outerHTML !== entry.html || state.label(el) !== entry.label || JSON.stringify(state.status(el)) !== entry.status) throw new Error('Stale element reference. Take a fresh snapshot.');
+  if (!el?.isConnected || el.getRootNode() !== document || el.outerHTML !== entry.html || state.label(el) !== entry.label || state.status(el) !== entry.status) throw new Error('Stale element reference. Take a fresh snapshot.');
   // A label, or an element inside one, forwards its click to the label's control: check that control too.
   const blocked = target => target.matches(':disabled') || target.matches('input[type="password"],input[type="file"],input[type="hidden"]') || /password|one-time-code|cc-/i.test(target.getAttribute('autocomplete') || '');
   const control = el.closest('label')?.control;

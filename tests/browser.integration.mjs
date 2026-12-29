@@ -376,6 +376,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
     document.body.insertAdjacentHTML('afterbegin', `<div id="states">
       <input type="checkbox" aria-label="Box on" checked><input type="checkbox" aria-label="Box off" aria-checked="true"><input type="checkbox" aria-label="Box mixed">
       <input type="radio" aria-label="Radio on" checked><label style="cursor:pointer"><input id="hidden-box" type="checkbox" checked hidden>Styled box</label>
+      <label><input id="alerts" type="checkbox" checked hidden><span onclick="void 0" aria-checked="false">Alerts</span></label>
       <label><input type="checkbox" checked>Terms <a href="/terms">Read terms</a></label>
       <button role="switch" aria-checked="false">Switch</button><button role="tab" aria-selected="true">Tab on</button><button role="tab" aria-selected="false">Tab off</button>
       <button aria-expanded="false">Menu</button><button aria-expanded="private-token">Bad menu</button><details open><summary>Details</summary>Body</details>
@@ -387,14 +388,17 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
     const { checked, selected, expanded } = snapshot.elements.find(element => element.label === label);
     return JSON.parse(JSON.stringify({ checked, selected, expanded }));
   };
-  assert.deepEqual(Object.fromEntries(['Box on', 'Box off', 'Box mixed', 'Radio on', 'Styled box', 'Read terms', 'Switch', 'Tab on', 'Tab off', 'Menu', 'Bad menu', 'Details', 'Choice'].map(label => [label, status(label)])), {
-    'Box on': { checked: true }, 'Box off': { checked: false }, 'Box mixed': { checked: 'mixed' }, 'Radio on': { checked: true }, 'Styled box': { checked: true }, 'Read terms': {},
+  assert.deepEqual(Object.fromEntries(['Box on', 'Box off', 'Box mixed', 'Radio on', 'Styled box', 'Alerts', 'Read terms', 'Switch', 'Tab on', 'Tab off', 'Menu', 'Bad menu', 'Details', 'Choice'].map(label => [label, status(label)])), {
+    'Box on': { checked: true }, 'Box off': { checked: false }, 'Box mixed': { checked: 'mixed' }, 'Radio on': { checked: true }, 'Styled box': { checked: true }, Alerts: { checked: true }, 'Read terms': {},
     Switch: { checked: false }, 'Tab on': { selected: true }, 'Tab off': { selected: false }, Menu: { expanded: false }, 'Bad menu': {}, Details: { expanded: true }, Choice: {},
   });
   assert.doesNotMatch(JSON.stringify(snapshot.elements), /private-token/);
   // A reference is rejected once the control's state changed, so an approved click cannot reverse it.
-  await fixture.evaluate(() => { document.querySelector('#hidden-box').checked = false; });
-  await assert.rejects(call({ action: 'click', ref: snapshot.elements.find(element => element.label === 'Styled box').ref }), /Stale element reference/);
+  for (const [label, selector, checked] of [['Styled box', '#hidden-box', false], ['Alerts', '#alerts', false], ['Box mixed', '[aria-label="Box mixed"]', true]]) {
+    snapshot = data(await call({ action: 'snapshot' }));
+    await fixture.locator(selector).evaluate((element, value) => { element.checked = value; }, checked);
+    await assert.rejects(call({ action: 'click', ref: snapshot.elements.find(element => element.label === label).ref }), /Stale element reference/);
+  }
   await fixture.evaluate(() => document.querySelector('#states').remove());
   // A disabling ancestor fieldset blocks typing, although the input itself is unchanged.
   snapshot = data(await call({ action: 'snapshot' }));
