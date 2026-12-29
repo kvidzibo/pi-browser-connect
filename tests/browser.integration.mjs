@@ -83,7 +83,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   }
   server = createServer((req, res) => {
     res.setHeader('Content-Type', 'text/html');
-    res.end(`<!doctype html><html><head><title>Shared tab fixture</title><style>.blur-parent { filter: blur(8px); }</style></head><body style="font:20px system-ui;padding:48px"><h1>Browser Connect fixture</h1><label>Message <input id="message"></label><button id="save" onclick="document.querySelector('#result').textContent='Saved: '+document.querySelector('#message').value">Save draft</button><p id="result">Not saved</p><input id="password" type="password" value="fixture-secret"><label for="password" style="cursor:pointer">Reveal password</label><form id="form-secret"><img class="form-image"></form><a href="http://localhost:${server.address().port}/other">Other origin</a><a href="javascript:void(document.querySelector('#result').textContent='Script link ran')">Script link</a><div class="blur-parent"><img class="picture" role="img" style=\'filter:url("https://example.test/a)fixture-url-secret")\' src="/fixture-image-secret.png" onerror="void('fixture-event-secret')" data-private="fixture-data-secret"></div>${'<div class="inspect-match"></div>'.repeat(12)}<div id="card" style="cursor:pointer"><span>Open card</span></div><div id="editor" contenteditable="true" data-placeholder="Notes"><p>Editor draft text</p></div><div contenteditable="true" autocomplete="one-time-code" data-placeholder="One-time code">123456</div><div id="wrapper" style="cursor:pointer"><div contenteditable="true" aria-label="Comment">Wrapped draft text <em contenteditable="false" onclick="void 0">Wrapped draft mention</em></div></div><fieldset id="group"><input id="grouped" aria-label="Grouped field"></fieldset><svg id="star" width="24" height="24" style="cursor:pointer" aria-label="Star"><rect width="24" height="24"></rect></svg><div style="height:1200px"></div><p>Bottom</p><script>document.querySelector('#card').addEventListener('click', () => { document.querySelector('#result').textContent = 'Card opened'; }); document.querySelector('#star').addEventListener('click', () => { document.querySelector('#result').textContent = 'Star clicked'; });</script></body></html>`);
+    res.end(`<!doctype html><html><head><title>Shared tab fixture</title><style>.blur-parent { filter: blur(8px); }</style></head><body style="font:20px system-ui;padding:48px"><h1>Browser Connect fixture</h1><label>Message <input id="message"></label><button id="save" onclick="document.querySelector('#result').textContent='Saved: '+document.querySelector('#message').value">Save draft</button><p id="result">Not saved</p><input id="password" type="password" value="fixture-secret"><label for="password" style="cursor:pointer">Reveal password</label><form id="form-secret"><img class="form-image"></form><a href="http://localhost:${server.address().port}/other">Other origin</a><a href="/opened" target="_blank">New tab</a><a href="javascript:void(document.querySelector('#result').textContent='Script link ran')">Script link</a><div class="blur-parent"><img class="picture" role="img" style=\'filter:url("https://example.test/a)fixture-url-secret")\' src="/fixture-image-secret.png" onerror="void('fixture-event-secret')" data-private="fixture-data-secret"></div>${'<div class="inspect-match"></div>'.repeat(12)}<div id="card" style="cursor:pointer"><span>Open card</span></div><div id="editor" contenteditable="true" data-placeholder="Notes"><p>Editor draft text</p></div><div contenteditable="true" autocomplete="one-time-code" data-placeholder="One-time code">123456</div><div id="wrapper" style="cursor:pointer"><div contenteditable="true" aria-label="Comment">Wrapped draft text <em contenteditable="false" onclick="void 0">Wrapped draft mention</em></div></div><fieldset id="group"><input id="grouped" aria-label="Grouped field"></fieldset><svg id="star" width="24" height="24" style="cursor:pointer" aria-label="Star"><rect width="24" height="24"></rect></svg><div style="height:1200px"></div><p>Bottom</p><script>document.querySelector('#card').addEventListener('click', () => { document.querySelector('#result').textContent = 'Card opened'; }); document.querySelector('#star').addEventListener('click', () => { document.querySelector('#result').textContent = 'Star clicked'; });</script></body></html>`);
   });
   await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
   const url = `http://127.0.0.1:${server.address().port}/`;
@@ -92,6 +92,8 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await writeFile(join(profile, 'Default/Preferences'), JSON.stringify({ extensions: { pinned_extensions: [extensionId] } }));
   context = await chromium.launchPersistentContext(profile, {
     headless: false,
+    // Playwright disables the popup blocker by default; users have it on.
+    ignoreDefaultArgs: ['--disable-popup-blocking'],
     ...(process.env.BROWSER_CONNECT_CHROMIUM ? { executablePath: process.env.BROWSER_CONNECT_CHROMIUM } : {}),
     env: { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, '.config'), PI_BROWSER_CONNECT_DIR: runtime },
     args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`, '--host-resolver-rules=MAP insecure.test 127.0.0.1'],
@@ -571,6 +573,41 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await call({ action: 'navigate', url: `${url}long?${'q'.repeat(200)}` });
   assert.ok(approvals.at(-1).includes(`navigate: ${url}long?${'q'.repeat(114)}… [truncated]\n`), 'Navigation approval shows the full origin');
   await eventually(async () => { try { return data(await call({ action: 'snapshot' })).title === 'Shared tab fixture'; } catch { return false; } });
+  // Clicking a new-tab link opens the tab despite the popup blocker, without sharing it.
+  // Runs before any Playwright evaluation in this page: those count as user gestures and would allow the tab anyway.
+  const opening = context.waitForEvent('page', { timeout: 5000 });
+  await call({ action: 'click', ref: data(await call({ action: 'snapshot' })).elements.find(element => element.label === 'New tab').ref });
+  const opened = await opening;
+  await opened.waitForURL('**/opened');
+  assert.deepEqual(data(await call({ action: 'tabs' })).tabs.map(tab => new URL(tab.url).pathname), ['/long']);
+  const titles = await worker.evaluate(async () => Promise.all((await chrome.tabs.query({})).map(tab => chrome.action.getTitle({ tabId: tab.id }))));
+  assert.equal(titles.filter(title => title !== 'Pi Browser Connect — Not sharing').length, 1);
+  await opened.close();
+  // Button captions and image alt text name a control in the snapshot and the approval prompt; typed text never does.
+  const page = context.pages().find(item => item.url().includes('/long?'));
+  await page.evaluate(() => {
+    const box = document.createElement('div');
+    box.id = 'captions';
+    box.innerHTML = '<input id="delete" type="submit" value="Delete account"><input type="submit"><input type="reset"><a href="#"><img alt="Sign out" width="9" height="9"><img alt="Hidden alt" style="display:none"></a><input id="switched"><input id="marked" maxlength="50"><div contenteditable="true" aria-label="Picture editor"><a href="#"><img alt="Editor picture" width="9" height="9"></a></div>';
+    document.body.prepend(box);
+  });
+  await page.locator('#marked').fill('Typed early');
+  await page.locator('#marked').evaluate(element => { element.type = 'button'; });
+  await call({ action: 'snapshot' });
+  await page.locator('#switched').fill('Typed late');
+  await page.locator('#switched').evaluate(element => { element.type = 'button'; });
+  snapshot = data(await call({ action: 'snapshot' }));
+  const labels = snapshot.elements.map(element => element.label);
+  for (const label of ['Delete account', 'Submit', 'Reset', 'Sign out']) assert.ok(labels.includes(label), label);
+  assert.equal(labels.filter(label => label.startsWith('[caption withheld')).length, 2);
+  assert.doesNotMatch(JSON.stringify(snapshot), /Typed early|Typed late|Editor picture|Hidden alt/);
+  const find = async label => data(await call({ action: 'snapshot' })).elements.find(element => element.label === label).ref;
+  onApproval = async () => { await page.locator('#delete').evaluate(element => { element.value = 'Keep account'; }); return 'Approve once'; };
+  await assert.rejects(call({ action: 'click', ref: await find('Delete account') }), /Stale element reference/);
+  onApproval = undefined;
+  assert.match(approvals.at(-1), /click: input: Delete account\n/);
+  await call({ action: 'click', ref: await find('Sign out') });
+  assert.match(approvals.at(-1), /click: a: Sign out\n/);
   await command('disconnect', ctx);
   // Evaluation cannot grant tab access, and approval cannot survive a changed connection.
   await command('connect', ctx);

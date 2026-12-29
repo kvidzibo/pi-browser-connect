@@ -102,10 +102,10 @@ async function frame(expected) {
 // Context IDs can repeat in another renderer process. Code refuses to run unless
 // its world holds the token placed there while the document was verified.
 const guard = current => `if (globalThis.__piBrowserConnectWorld !== ${JSON.stringify(current.token)}) throw new Error('Document changed. Take a fresh snapshot.');`;
-async function evaluate(expected, fn, args, current) {
+async function evaluate(expected, fn, args, current, userGesture = false) {
   const result = await cdp(expected, 'Runtime.evaluate', {
     expression: `(() => { ${guard(current)} return (${fn.toString()})(...${JSON.stringify(args)}); })()`, contextId: current.contextId,
-    returnByValue: true, awaitPromise: false,
+    returnByValue: true, awaitPromise: false, userGesture,
   });
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description?.slice(0, 500) || 'Page action failed. Take a fresh snapshot.');
   return result.result?.value;
@@ -204,7 +204,8 @@ async function execute(params, expected) {
   expected.world = undefined;
   const highlighted = params.ref !== undefined && await highlight(expected, current, params.ref);
   try {
-    const result = await evaluate(expected, actOnPage, [expected.epoch, params], current);
+    // Like a real click, count as a user gesture: otherwise the popup blocker silently drops new-tab links.
+    const result = await evaluate(expected, actOnPage, [expected.epoch, params], current, params.action === 'click');
     if (params.action === 'press') {
       if ((await frame(expected)).loaderId !== current.loaderId) throw new Error('Document changed; keypress cancelled.');
       const key = keys[params.key];
