@@ -104,6 +104,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await worker.evaluate(() => {
     globalThis.scriptEvaluations = [];
     globalThis.focusEmulations = 0;
+    globalThis.userGestures = 0;
     globalThis.overlay = [];
     const sendCommand = chrome.debugger.sendCommand.bind(chrome.debugger);
     chrome.debugger.sendCommand = async (target, method, params) => {
@@ -111,6 +112,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
         globalThis.scriptEvaluations.push({ contextId: params.contextId, timeout: params.timeout, awaitPromise: params.awaitPromise, returnByValue: params.returnByValue });
       }
       if (method === 'Emulation.setFocusEmulationEnabled' && params.enabled) globalThis.focusEmulations++;
+      if (method === 'Runtime.evaluate' && params.userGesture) globalThis.userGestures++;
       if (method.startsWith('Overlay.')) globalThis.overlay.push(method);
       if (globalThis.failWorldToken && method === 'Runtime.evaluate' && params.expression.includes('__piBrowserConnectWorld ??=')) return { exceptionDetails: {} };
       return sendCommand(target, method, params);
@@ -588,7 +590,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await page.evaluate(() => {
     const box = document.createElement('div');
     box.id = 'captions';
-    box.innerHTML = '<input id="delete" type="submit" value="Delete account"><input type="submit"><input type="reset"><a href="#"><img alt="Sign out" width="9" height="9"><img alt="Hidden alt" style="display:none"></a><input id="switched"><input id="marked" maxlength="50"><div contenteditable="true" aria-label="Picture editor"><a href="#"><img alt="Editor picture" width="9" height="9"></a></div>';
+    box.innerHTML = '<input id="delete" type="submit" value="Delete account"><input type="submit"><input type="reset"><a href="#"><img alt="Sign out" width="9" height="9"><img alt="Hidden alt" style="display:none"></a><button title="Icon title"><img alt="" width="9" height="9"><img alt="" width="9" height="9"></button><input id="switched"><input id="marked" maxlength="50"><div contenteditable="true" aria-label="Picture editor"><a href="#"><img alt="Editor picture" width="9" height="9"></a></div>';
     document.body.prepend(box);
   });
   await page.locator('#marked').fill('Typed early');
@@ -598,12 +600,14 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await page.locator('#switched').evaluate(element => { element.type = 'button'; });
   snapshot = data(await call({ action: 'snapshot' }));
   const labels = snapshot.elements.map(element => element.label);
-  for (const label of ['Delete account', 'Submit', 'Reset', 'Sign out']) assert.ok(labels.includes(label), label);
+  for (const label of ['Delete account', 'Submit', 'Reset', 'Sign out', 'Icon title']) assert.ok(labels.includes(label), label);
   assert.equal(labels.filter(label => label.startsWith('[caption withheld')).length, 2);
   assert.doesNotMatch(JSON.stringify(snapshot), /Typed early|Typed late|Editor picture|Hidden alt/);
   const find = async label => data(await call({ action: 'snapshot' })).elements.find(element => element.label === label).ref;
   onApproval = async () => { await page.locator('#delete').evaluate(element => { element.value = 'Keep account'; }); return 'Approve once'; };
+  const gestures = await worker.evaluate(() => globalThis.userGestures);
   await assert.rejects(call({ action: 'click', ref: await find('Delete account') }), /Stale element reference/);
+  assert.equal(await worker.evaluate(() => globalThis.userGestures), gestures, 'A rejected click gives the page no user gesture');
   onApproval = undefined;
   assert.match(approvals.at(-1), /click: input: Delete account\n/);
   await call({ action: 'click', ref: await find('Sign out') });

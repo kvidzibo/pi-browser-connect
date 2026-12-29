@@ -27,7 +27,7 @@ export function snapshotPage(epoch, id) {
     if (el.value && (state.fields.has(el) || el.matches(fieldAttributes))) return '[caption withheld: may be typed text]';
     return el.value.trim() || el.getAttribute('title') || { submit: 'Submit', reset: 'Reset' }[el.type] || '';
   };
-  const imageText = el => (el.matches('input[type="image"]') ? [el] : Array.from(el.querySelectorAll('img[alt]')).filter(visible)).map(image => image.getAttribute('alt')).join(' ');
+  const imageText = el => (el.matches('input[type="image"]') ? [el] : Array.from(el.querySelectorAll('img[alt]')).filter(visible)).map(image => image.getAttribute('alt')).join(' ').trim();
   // Like input values, an editor's text is never used as a label: not for the editor, an element in it, or one containing it.
   // Kept with the references: an action rechecks the label that the approval prompt showed.
   state.label = el => (el.isContentEditable || el.closest(editor) || el.querySelector(editor) ? el.getAttribute('aria-label') || el.getAttribute('aria-placeholder') || el.getAttribute('data-placeholder') || el.getAttribute('title') || ''
@@ -122,6 +122,7 @@ export function actOnPage(epoch, params) {
     throw new Error('Typing supports ordinary text inputs, textareas and rich-text editors (contenteditable) only.');
   }
   if (params.action === 'type' && el.readOnly) throw new Error('Input is read-only.');
+  if (params.action === 'check') return;
   state.refs.clear();
   el.scrollIntoView({ block: 'center', inline: 'nearest' });
   // SVG elements have no click() method.

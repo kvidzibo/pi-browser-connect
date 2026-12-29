@@ -205,6 +205,8 @@ async function execute(params, expected) {
   const highlighted = params.ref !== undefined && await highlight(expected, current, params.ref);
   try {
     // Like a real click, count as a user gesture: otherwise the popup blocker silently drops new-tab links.
+    // Check first without one, so a rejected click does not let the page open popups.
+    if (params.action === 'click') await evaluate(expected, actOnPage, [expected.epoch, { ...params, action: 'check' }], current);
     const result = await evaluate(expected, actOnPage, [expected.epoch, params], current, params.action === 'click');
     if (params.action === 'press') {
       if ((await frame(expected)).loaderId !== current.loaderId) throw new Error('Document changed; keypress cancelled.');
