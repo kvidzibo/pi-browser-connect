@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+
+Snapshots now show whether checkboxes, radio buttons, switches, tabs, and expandable controls are checked, selected, or expanded, so Pi no longer has to toggle a setting without knowing its state. A click is rejected as stale if that state changed since the snapshot. A select's chosen option is still omitted, like other input values. Reload the browser extension and share the tab again. Browser extension version: 0.10.0.
+
 ## 0.12.1
 
 Approval prompts and snapshots now name more controls: button inputs (such as `<input type="submit" value="Delete account">`) by their caption, and links and buttons containing only images by the images' alt text. A text field that a page turned into a button can hold typed text as its caption; when Pi can tell, that caption is withheld. Clicking a link that opens a new tab now opens it instead of being silently stopped by the popup blocker; the new tab is not shared. Reload the browser extension and share the tab again. Browser extension version: 0.9.2.

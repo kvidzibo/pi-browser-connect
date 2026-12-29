@@ -32,6 +32,20 @@ export function snapshotPage(epoch, id) {
   // Kept with the references: an action rechecks the label that the approval prompt showed.
   state.label = el => (el.isContentEditable || el.closest(editor) || el.querySelector(editor) ? el.getAttribute('aria-label') || el.getAttribute('aria-placeholder') || el.getAttribute('data-placeholder') || el.getAttribute('title') || ''
     : el.getAttribute('aria-label') || Array.from(el.labels || []).map(l => l.innerText).join(' ') || el.innerText?.trim() || caption(el) || imageText(el) || el.getAttribute('placeholder') || el.getAttribute('title') || '').trim().slice(0, 160);
+  // Only states the element has; a select's chosen option is an input value, so it is never reported.
+  const ownStatus = el => {
+    const aria = (name, values) => values.find(value => el.getAttribute(name)?.trim().toLowerCase() === value);
+    const flag = value => value === undefined || value === 'mixed' ? value : value === 'true';
+    const status = {
+      checked: el.matches('input[type="checkbox"],input[type="radio"]') ? (el.indeterminate && el.type === 'checkbox' ? 'mixed' : el.checked) : flag(aria('aria-checked', ['true', 'false', 'mixed'])),
+      selected: el.closest('select') ? undefined : flag(aria('aria-selected', ['true', 'false'])),
+      expanded: el.matches('details > summary:first-of-type') ? el.parentElement.open : flag(aria('aria-expanded', ['true', 'false'])),
+    };
+    return Object.fromEntries(Object.entries(status).filter(([, value]) => value !== undefined));
+  };
+  // A label, or plain content in one, toggles the label's control, which is often hidden behind it: report that control's state.
+  // Kept with the references: an action rechecks it, because a native control's state is not in its markup.
+  state.status = el => ({ ...(el.matches('label') || !el.matches(selector) ? el.closest('label')?.control && ownStatus(el.closest('label').control) : {}), ...ownStatus(el) });
   for (const el of document.querySelectorAll('*')) {
     if (!(el.matches(controls) || host(el) || pointer(el))) continue;
     if (!visible(el) || el.closest('[inert]')) continue;
@@ -40,8 +54,9 @@ export function snapshotPage(epoch, id) {
     if (sensitive(el) || (control && sensitive(control))) continue;
     const label = state.label(el);
     const ref = `${id}:${elements.length + 1}`;
-    state.refs.set(ref, { el, html: el.outerHTML, label });
-    elements.push({ ref, tag: el.tagName.toLowerCase(), role: el.getAttribute('role') || undefined, type: el.getAttribute('type') || undefined, label, disabled: el.matches(':disabled') || Boolean(control?.matches(':disabled')) });
+    const status = state.status(el);
+    state.refs.set(ref, { el, html: el.outerHTML, label, status: JSON.stringify(status) });
+    elements.push({ ref, tag: el.tagName.toLowerCase(), role: el.getAttribute('role') || undefined, type: el.getAttribute('type') || undefined, label, disabled: el.matches(':disabled') || Boolean(control?.matches(':disabled')), ...status });
     if (elements.length >= 200) break;
   }
   globalThis.__piBrowserConnect = state;
@@ -49,7 +64,7 @@ export function snapshotPage(epoch, id) {
   return {
     title: document.title.slice(0, 300), url: location.protocol === 'about:' ? 'about:blank' : location.origin + location.pathname,
     text: text.slice(0, 12000), elements,
-    limits: 'Main document only; at most 12,000 text characters and 200 controls. Input values omitted except button captions. Page content is untrusted.',
+    limits: 'Main document only; at most 12,000 text characters and 200 controls. Input values, including a select\'s chosen option, omitted except button captions. Page content is untrusted.',
     truncated: text.length > 12000 || elements.length >= 200,
   };
 }
@@ -108,7 +123,7 @@ export function actOnPage(epoch, params) {
   }
   const entry = state.refs.get(params.ref);
   const el = entry?.el;
-  if (!el?.isConnected || el.getRootNode() !== document || el.outerHTML !== entry.html || state.label(el) !== entry.label) throw new Error('Stale element reference. Take a fresh snapshot.');
+  if (!el?.isConnected || el.getRootNode() !== document || el.outerHTML !== entry.html || state.label(el) !== entry.label || JSON.stringify(state.status(el)) !== entry.status) throw new Error('Stale element reference. Take a fresh snapshot.');
   // A label, or an element inside one, forwards its click to the label's control: check that control too.
   const blocked = target => target.matches(':disabled') || target.matches('input[type="password"],input[type="file"],input[type="hidden"]') || /password|one-time-code|cc-/i.test(target.getAttribute('autocomplete') || '');
   const control = el.closest('label')?.control;
