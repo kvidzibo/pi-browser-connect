@@ -48,7 +48,8 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   assert.deepEqual(loader.getExtensions().errors, []);
   const extension = loader.getExtensions().extensions[0];
   const active = new Set();
-  Object.assign(loader.getExtensions().runtime, { getActiveTools: () => [...active], setActiveTools: names => { active.clear(); for (const name of names) active.add(name); } });
+  let toolChanges = 0;
+  Object.assign(loader.getExtensions().runtime, { getActiveTools: () => [...active], setActiveTools: names => { toolChanges++; active.clear(); for (const name of names) active.add(name); } });
   const command = extension.commands.get('pi-browser-connect').handler;
   const tool = extension.tools.get('browser_connect').definition;
   const notices = [];
@@ -434,7 +435,6 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   assert.equal(approvals.length, sessionApprovalCount, 'Mutation session approval suppresses script prompts, not the UI requirement');
   // Disconnect, reconnect, and explicitly share the fixture to reset session approval.
   await command('disconnect', ctx);
-  assert.deepEqual([...active], [], 'The disconnect command withdraws the tool');
   await indicator(false);
   await command('connect', ctx);
   await eventually(async () => await popup.locator('#badge').textContent() === 'Awaiting your permission');
@@ -546,7 +546,6 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   await fixture.goto(`http://localhost:${server.address().port}/other`);
   assert.equal(data(await call({ action: 'snapshot' })).url, `http://localhost:${server.address().port}/other`);
   await fixture.goto('chrome://version/');
-  await eventually(() => !active.has('browser_connect')); // The browser ending the connection withdraws the tool.
   await eventually(async () => { try { await call({ action: 'snapshot' }); return false; } catch (error) { return /Not connected|revoked|changed|closed/.test(error.message); } });
   await indicator(false);
   await assert.rejects(call({ action: 'evaluate', expression: '1' }), /Not connected|revoked|No shared tab/);
@@ -583,6 +582,7 @@ test('isolated Chromium → native host → loaded Pi tool: sharing, actions, re
   onApproval = async () => { await command('disconnect', ctx); return 'Approve once'; };
   await assert.rejects(call({ action: 'evaluate', expression: '1' }), /Connection changed/);
   onApproval = undefined;
+  assert.deepEqual([[...active], toolChanges], [['browser_connect'], 1], 'Disconnecting and reconnecting leave the tool declared, keeping the prompt cache');
   for (const handler of extension.handlers.get('session_shutdown')) await handler({ type: 'session_shutdown', reason: 'reload' }, ctx);
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);

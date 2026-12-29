@@ -35,7 +35,6 @@ export class BrowserClient {
   #welcomeResolve;
   #welcomeReject;
   #welcomeCleanup = () => {};
-  #closedResolve;
   code;
   sessionId;
 
@@ -77,7 +76,6 @@ export class BrowserClient {
 
   constructor(socket) {
     this.#socket = socket;
-    this.closed = new Promise(resolve => { this.#closedResolve = resolve; }); // Resolves when the connection ends, from either side.
     this.#ready = new Promise((resolve, reject) => { this.#welcomeResolve = resolve; this.#welcomeReject = reject; });
     socket.on('error', () => this.#fail(new Error('Browser connection failed')));
     socket.on('close', () => this.#fail(new Error('Browser connection closed')));
@@ -137,7 +135,6 @@ export class BrowserClient {
       pending.reject(new Error(`${error.message}; ${uncertainty}`));
     }
     this.#socket.destroy();
-    this.#closedResolve();
   }
 
   close() { this.#fail(new Error('Browser connection closed')); }

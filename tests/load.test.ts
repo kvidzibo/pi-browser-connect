@@ -49,8 +49,8 @@ test('guided setup requires user choice, registers the bundled ID, and cancels p
   assert.deepEqual(loader.getExtensions().errors, []);
   const extension = loader.getExtensions().extensions[0];
   // A resumed session can restore the tool as active without a connection.
-  let active = ['read', 'browser_connect', 'bash'];
-  Object.assign(loader.getExtensions().runtime, { getActiveTools: () => active, setActiveTools: (names: string[]) => { active = names; } });
+  const active = ['read', 'browser_connect', 'bash'];
+  Object.assign(loader.getExtensions().runtime, { getActiveTools: () => active, setActiveTools: () => assert.fail('Tools must not change without a new connection') });
   const command = extension.commands.get('pi-browser-connect')!.handler;
   const tool = extension.tools.get('browser_connect')!.definition;
   const notices: string[] = [];
@@ -88,8 +88,5 @@ test('guided setup requires user choice, registers the bundled ID, and cancels p
   await command('status', ctx);
   assert.match(notices.at(-1)!, /^Disconnected/);
   await command('disconnect', ctx);
-  assert.deepEqual(active, ['read', 'bash'], 'The disconnect command withdraws the tool');
-  active = ['read', 'browser_connect'];
   await assert.rejects(tool.execute('call', { action: 'inspect' }, undefined, undefined, ctx), /Not connected/);
-  assert.deepEqual(active, ['read'], 'A call without a connection withdraws the tool');
 });

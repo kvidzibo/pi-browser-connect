@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+Disconnecting no longer removes the `browser_connect` tool from the session, whether you disconnect in Pi, the browser ends the connection, or a call fails as not connected. Changing the tool list could invalidate the prompt cache. Access is still revoked immediately, and calls fail until you connect and share a tab again. The browser extension is unchanged.
+
 ## 0.11.0
 
 **Breaking:** the command is now `/pi-browser-connect`; `/browser-connect` is removed. The `browser_connect` tool and its rules are no longer part of every session's initial context: connecting adds the tool to the running session, and disconnecting in Pi or the browser removes it, normally from Pi's next request. After `/reload`, a branch change, or resuming a session that had it, the first call that fails as not connected removes it. Its rules moved from the system prompt into the tool description, so connecting does not rewrite the system prompt; whether the prompt cache survives the added tool depends on the provider (see `docs/architecture.md`). The browser popup names the new command; reload the browser extension. Browser extension version: 0.9.1.

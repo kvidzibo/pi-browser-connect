@@ -34,14 +34,6 @@ export default function browserConnect(pi: ExtensionAPI) {
     client = undefined;
     elements.clear();
   };
-  // The tool is declared to the model only after connecting. It is withdrawn by the disconnect command, when
-  // the browser ends the connection, and by a call made without a connection, which covers a resumed or
-  // reloaded session that restored it. Session start and reload do not withdraw it: changing tools while
-  // Pi restores a session's loadout can drop tools that are still registering.
-  const withdrawTool = () => {
-    const tools = pi.getActiveTools();
-    if (tools.includes(toolName)) pi.setActiveTools(tools.filter(name => name !== toolName));
-  };
   pi.on('session_shutdown', disconnect);
   pi.on('session_tree', disconnect);
 
@@ -57,7 +49,6 @@ export default function browserConnect(pi: ExtensionAPI) {
       }
       if (action === 'disconnect') {
         disconnect();
-        withdrawTool();
         ctx.ui.notify('Browser disconnected; tab access revoked.', 'info');
         return;
       }
@@ -98,8 +89,9 @@ export default function browserConnect(pi: ExtensionAPI) {
               approveAll = false;
               client = connection;
               elements.clear();
-              pi.setActiveTools([...new Set([...pi.getActiveTools(), toolName])]);
-              void connection.closed.then(() => { if (client === connection) withdrawTool(); }); // Not after disconnect(), which clears client.
+              // Declared on first connection and never withdrawn: changing tools can invalidate the prompt cache.
+              const tools = pi.getActiveTools();
+              if (!tools.includes(toolName)) pi.setActiveTools([...tools, toolName]);
               ctx.ui.notify(`Pairing code: ${client.code}. Open Pi Browser Connect, compare the code, and share your tab. Page content and screenshots may reach your model provider.`, 'info');
               return;
             } catch (error) {
@@ -136,10 +128,7 @@ export default function browserConnect(pi: ExtensionAPI) {
     parameters,
     async execute(_id, params, signal, _update, ctx) {
       const connection = client;
-      if (!connection?.connected) {
-        withdrawTool();
-        throw new Error('Not connected. The user must run /pi-browser-connect connect and explicitly share a browser tab.');
-      }
+      if (!connection?.connected) throw new Error('Not connected. The user must run /pi-browser-connect connect and explicitly share a browser tab.');
       validateParams(params);
       signal?.throwIfAborted();
       if (['click', 'type', 'press', 'navigate', 'evaluate'].includes(params.action)) {
