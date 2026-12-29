@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+Codemode scripts can use screenshots. `tools.browser_connect({action:"screenshot"})` returned only a sentence inside a script and dropped the image; it now returns an image object that `image()` accepts. Every other action returns an object instead of text to parse, and `evaluate` returns the script's value in `result` (text if it is cut off or not JSON). **Scripts that parsed the old text must read the object instead.** Each object carries the untrusted-data warning in `note`. Direct tool calls are unchanged, and so is the browser extension.
+
 ## 0.11.1
 
 Disconnecting no longer removes the `browser_connect` tool from the session, whether you disconnect in Pi, the browser ends the connection, or a call fails as not connected. Changing the tool list could invalidate the prompt cache. Access is still revoked immediately, and calls fail until you connect and share a tab again. The browser extension is unchanged.
