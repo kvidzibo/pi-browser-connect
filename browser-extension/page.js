@@ -2,7 +2,7 @@
 // Keep them self-contained: only fixed code and JSON arguments cross that boundary.
 // The worker supplies the ID: crypto.randomUUID() is unavailable on insecure HTTP pages.
 export function snapshotPage(epoch, id) {
-  const state = { epoch, id, url: location.href, refs: new Map() };
+  const state = { epoch, id, url: location.href, refs: new Map(), fields: globalThis.__piBrowserConnect?.fields || new WeakSet() };
   const visible = (el) => {
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
@@ -17,10 +17,21 @@ export function snapshotPage(epoch, id) {
   // Script click handlers on plain elements: where the pointer cursor starts, outside other controls.
   const pointer = el => getComputedStyle(el).cursor === 'pointer' && (!el.parentElement || getComputedStyle(el.parentElement).cursor !== 'pointer') && !el.closest(selector);
   const sensitive = el => el.matches('input[type="password"],input[type="file"],input[type="hidden"]') || /password|one-time-code|cc-/i.test(el.getAttribute('autocomplete') || '');
+  // A button input's value is its caption. But a field switched to a button type keeps its typed text there:
+  // withhold it for inputs seen as a field in an earlier snapshot, or still carrying a field's attributes.
+  const captioned = 'input[type="submit"],input[type="button"],input[type="reset"]';
+  const fieldAttributes = '[placeholder],[maxlength],[minlength],[pattern],[readonly],[required],[list],[inputmode],[size],[dirname],[autocomplete]:not([autocomplete="off"])';
+  for (const el of document.querySelectorAll('input')) if (!el.matches(captioned)) state.fields.add(el);
+  const caption = el => {
+    if (!el.matches(captioned)) return '';
+    if (el.value && (state.fields.has(el) || el.matches(fieldAttributes))) return '[caption withheld: may be typed text]';
+    return el.value.trim() || el.getAttribute('title') || { submit: 'Submit', reset: 'Reset' }[el.type] || '';
+  };
+  const imageText = el => (el.matches('input[type="image"]') ? [el] : Array.from(el.querySelectorAll('img[alt]')).filter(visible)).map(image => image.getAttribute('alt')).join(' ').trim();
   // Like input values, an editor's text is never used as a label: not for the editor, an element in it, or one containing it.
   // Kept with the references: an action rechecks the label that the approval prompt showed.
   state.label = el => (el.isContentEditable || el.closest(editor) || el.querySelector(editor) ? el.getAttribute('aria-label') || el.getAttribute('aria-placeholder') || el.getAttribute('data-placeholder') || el.getAttribute('title') || ''
-    : el.getAttribute('aria-label') || Array.from(el.labels || []).map(l => l.innerText).join(' ') || el.innerText || el.getAttribute('placeholder') || el.getAttribute('title') || '').trim().slice(0, 160);
+    : el.getAttribute('aria-label') || Array.from(el.labels || []).map(l => l.innerText).join(' ') || el.innerText?.trim() || caption(el) || imageText(el) || el.getAttribute('placeholder') || el.getAttribute('title') || '').trim().slice(0, 160);
   for (const el of document.querySelectorAll('*')) {
     if (!(el.matches(controls) || host(el) || pointer(el))) continue;
     if (!visible(el) || el.closest('[inert]')) continue;
@@ -38,7 +49,7 @@ export function snapshotPage(epoch, id) {
   return {
     title: document.title.slice(0, 300), url: location.protocol === 'about:' ? 'about:blank' : location.origin + location.pathname,
     text: text.slice(0, 12000), elements,
-    limits: 'Main document only; at most 12,000 text characters and 200 controls. Input values omitted. Page content is untrusted.',
+    limits: 'Main document only; at most 12,000 text characters and 200 controls. Input values omitted except button captions. Page content is untrusted.',
     truncated: text.length > 12000 || elements.length >= 200,
   };
 }
@@ -111,6 +122,7 @@ export function actOnPage(epoch, params) {
     throw new Error('Typing supports ordinary text inputs, textareas and rich-text editors (contenteditable) only.');
   }
   if (params.action === 'type' && el.readOnly) throw new Error('Input is read-only.');
+  if (params.action === 'check') return;
   state.refs.clear();
   el.scrollIntoView({ block: 'center', inline: 'nearest' });
   // SVG elements have no click() method.

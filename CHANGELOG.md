@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1
+
+Approval prompts and snapshots now name more controls: button inputs (such as `<input type="submit" value="Delete account">`) by their caption, and links and buttons containing only images by the images' alt text. A text field that a page turned into a button can hold typed text as its caption; when Pi can tell, that caption is withheld. Clicking a link that opens a new tab now opens it instead of being silently stopped by the popup blocker; the new tab is not shared. Reload the browser extension and share the tab again. Browser extension version: 0.9.2.
+
 ## 0.12.0
 
 Codemode scripts can use screenshots. `tools.browser_connect({action:"screenshot"})` returned only a sentence inside a script and dropped the image; it now returns an image object that `image()` accepts. Every other action returns an object instead of text to parse, and `evaluate` returns the script's value in `result` (text if it is cut off or not JSON). **Scripts that parsed the old text must read the object instead.** Each object carries the untrusted-data warning in `note`. Direct tool calls are unchanged, and so is the browser extension.
